@@ -1,0 +1,168 @@
+name: Gerar APK Midnight Drift
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>Midnight Drift HD — Código Fonte Completo</title>
+<style>
+  :root {
+    --bg: #040914;
+    --panel: rgba(8, 20, 42, 0.92);
+    --neon: #38bdf8;
+    --neon-2: #22d3ee;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  }
+  canvas { display: block; width: 100vw; height: 100dvh; }
+  .hud {
+    position: fixed; inset: 0; pointer-events: none; z-index: 20;
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: env(safe-area-inset-top, 10px) 14px 12px;
+  }
+  .hud-row { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: flex-start; }
+  .pill {
+    background: rgba(6, 16, 36, 0.82); border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 10px; padding: 7px 11px; font-size: 12px; backdrop-filter: blur(6px);
+  }
+  .actions { display: flex; gap: 6px; pointer-events: auto; flex-wrap: wrap; }
+  .btn {
+    border: 1px solid rgba(56, 189, 248, 0.5); background: rgba(9, 25, 54, 0.9);
+    color: #f8fafc; border-radius: 10px; padding: 8px 12px; font-size: 12px; font-weight: 700;
+    cursor: pointer; touch-action: manipulation;
+  }
+  .btn-go { background: linear-gradient(135deg, #0284c7, #22d3ee); color: #04101f; border: none; }
+  .touch {
+    position: fixed; inset: auto 12px 12px; z-index: 30;
+    display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none;
+  }
+  .t-group { display: flex; gap: 8px; pointer-events: auto; }
+  .t-btn {
+    width: 64px; height: 64px; border-radius: 16px;
+    border: 1px solid rgba(125, 211, 252, 0.55); background: rgba(7, 22, 48, 0.76);
+    color: #e0f2fe; font-weight: 800; font-size: 12px; touch-action: none;
+  }
+  .t-btn.gas { width: 78px; height: 92px; background: rgba(14, 165, 233, 0.38); }
+  .t-btn.on { background: rgba(56, 189, 248, 0.85); color: #04101f; }
+  .menu {
+    position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+    padding: 16px; background: radial-gradient(circle at top, #0d2852 0%, #040914 72%);
+  }
+  .card-box {
+    width: min(820px, 100%); max-height: 92dvh; overflow: auto;
+    background: var(--panel); border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 18px; padding: 20px;
+  }
+  h1 { margin: 0 0 4px; color: var(--neon); letter-spacing: 0.05em; font-size: 24px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; margin: 12px 0; }
+  .car-card {
+    border: 1px solid rgba(148, 163, 184, 0.3); border-radius: 12px; padding: 11px;
+    background: rgba(13, 31, 62, 0.72); color: var(--text); text-align: left; cursor: pointer;
+  }
+  .car-card.active { border-color: var(--neon-2); box-shadow: 0 0 0 1px var(--neon-2) inset; }
+  .bar { height: 5px; border-radius: 999px; background: rgba(148, 163, 184, 0.25); margin-top: 6px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: var(--neon); }
+  .row-btns { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div class="hud">
+  <div class="hud-row">
+    <div class="pill" id="hud-stats">POS 1/5 • VOLTA 1/3 • 0 KM/H • M1 • NITRO 100%</div>
+    <div class="actions">
+      <button class="btn" id="b-cam">CAM</button>
+      <button class="btn" id="b-rain">CHUVA</button>
+      <button class="btn" id="b-sound">SOM</button>
+      <button class="btn" id="b-pause">PAUSA</button>
+      <button class="btn" id="b-menu">MENU</button>
+    </div>
+  </div>
+</div>
+
+<div class="touch" id="touch">
+  <div class="t-group">
+    <button class="t-btn" data-k="left">◀</button>
+    <button class="t-btn" data-k="right">▶</button>
+    <button class="t-btn" data-k="drift">DRIFT</button>
+  </div>
+  <div class="t-group">
+    <button class="t-btn" data-k="nitro">NITRO</button>
+    <button class="t-btn" data-k="brake">FREIO</button>
+    <button class="t-btn gas" data-k="gas">GÁS</button>
+  </div>
+</div>
+
+<div class="menu" id="menu">
+  <div class="card-box">
+    <h1>MIDNIGHT DRIFT HD</h1>
+    <div style="color:var(--muted);font-size:13px;" id="best-info">Melhor volta: --:--.--</div>
+
+    <div class="grid" id="cars"></div>
+
+    <div style="font-size:12px;color:var(--muted);margin-top:8px;">DIFICULDADE</div>
+    <div class="row-btns" id="diffs"></div>
+
+    <div class="row-btns">
+      <button class="btn btn-go" id="b-play">JOGAR</button>
+      <button class="btn" id="b-rain-menu">CHUVA: ON</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const CARS = [
+    { id: 'r34', name: 'R34 GT-R', color: '#38bdf8', top: 248, drift: 1.02, mass: 1.08, pitchHz: 1.0 },
+    { id: 'rx7', name: 'RX-7 FD', color: '#f97316', top: 242, drift: 1.15, mass: 0.94, pitchHz: 1.28 },
+    { id: 'supra', name: 'Supra RZ', color: '#f43f5e', top: 256, drift: 0.96, mass: 1.12, pitchHz: 0.95 },
+    { id: 's15', name: 'Silvia S15', color: '#22c55e', top: 238, drift: 1.18, mass: 0.92, pitchHz: 1.1 }
+  ];
+  const DIFFS = [
+    { id: 'easy', label: 'Fácil', ai: 0.78, laps: 3 },
+    { id: 'med', label: 'Médio', ai: 0.92, laps: 3 },
+    { id: 'hard', label: 'Difícil', ai: 1.04, laps: 3 },
+    { id: 'legend', label: 'Lenda', ai: 1.14, laps: 5 }
+  ];
+  const STORAGE_KEY = 'midnight_drift_hd_save_v1';
+  const saved = (() => { try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch { return {}; } })();
+
+  let car = CARS.find(c => c.id === saved.car) || CARS[0];
+  let diff = DIFFS.find(d => d.id === saved.diff) || DIFFS[1];
+  let rain = saved.rain ?? true;
+  let soundOn = saved.sound ?? true;
+  let camMode = 0, running = false, paused = false;
+
+  // Web Audio API — Escapamento procedural
+  let audioCtx, osc1, osc2, gainNode, filterNode;
+  function initAudio() {
+    if (audioCtx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    audioCtx = new AC();
+    osc1 = audioCtx.createOscillator();
+    osc2 = audioCtx.createOscillator();
+    filterNode = audioCtx.createBiquadFilter();
+    gainNode = audioCtx.createGain();
+    osc1.type = 'sawtooth';
+    osc2.type = 'triangle';
+    filterNode.type = 'lowpass';
+    filterNode.frequency.value = 320;
+    gainNode.gain.value = 0.0001;
+    osc1.connect(filterNode);
+    osc2.connect(filterNode);
+    filterNode.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+    osc1.start(); osc2.start();
+  }
+  function updateAudio(speedRatio, rpmRatio) {
+    if (!audioCtx || !soundOn || !running || paused) {
+      if (gainNode && audioCtx) gainNode.gain.
